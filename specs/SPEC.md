@@ -98,7 +98,7 @@ Only explicitly allowlisted commands are cached. Everything else passes through 
 | `gh search prs <query>`      |                                          |
 | `gh search commits <query>`  |                                          |
 | `gh search code <query>`     |                                          |
-| `gh api <GET endpoint>`      | REST GET only; GraphQL via opt-in config |
+| `gh api <GET endpoint>`      | REST GET only                            |
 | `gh label list`              |                                          |
 | `gh gist list`               |                                          |
 | `gh gist view <id>`          |                                          |
@@ -119,9 +119,12 @@ The allowlist is configurable — users can add custom commands via `additional_
 - Interactive commands (anything that prompts for input or launches a browser)
 - Streaming commands (`gh run watch`, `gh codespace ssh`)
 - Auth commands (`gh auth`)
-- `gh api` with methods other than GET (unless explicitly opted in for read-only GraphQL)
+- `gh api graphql` and other non-GET API requests
 
-These commands are **passed through directly** to `gh` with no daemon involvement, preserving TTY, stdin, and interactive behavior.
+These commands run directly in `gh`, preserving TTY, stdin, and interactive behavior.
+A single identifiable inline GraphQL query runs without cache invalidation. GraphQL
+mutations and ambiguous requests, such as a query read from a file, trigger cache
+invalidation after execution.
 
 ### Request Coalescing (Singleflight)
 
