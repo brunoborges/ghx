@@ -133,7 +133,7 @@ func (h *Handler) handleExec(req *protocol.Request) *protocol.Response {
 		h.record(req, nil, cmdKey, "", metrics.ResultPassthrough, latency)
 
 		if classification.Resource != allowlist.ResourceUnknown {
-			host, repo := classification.Target(req.Context.Host, req.Context.Repo)
+			host, repo := classification.Namespace(req.Context.Host, req.Context.Repo)
 			h.stats.RecordInvalidation(h.invalidate(host, repo, classification.Resource))
 		}
 
@@ -334,7 +334,7 @@ func (h *Handler) store(cacheKey, cmdKey string, classification allowlist.Classi
 		}
 	}
 
-	host, repo := classification.Target(req.Context.Host, req.Context.Repo)
+	host, repo := classification.Namespace(req.Context.Host, req.Context.Repo)
 	h.cache.Set(&cache.Entry{
 		Key:      cacheKey,
 		Stdout:   result.Stdout,
@@ -428,12 +428,27 @@ func (h *Handler) handleFlush(req *protocol.Request) *protocol.Response {
 // invalidate drops entries affected by a mutation on resource. Raw API reads can
 // observe any resource, so they are flushed alongside it; a raw API write can
 // change any resource, so it flushes everything cached for the repository.
+//
+// The shared, repo-independent namespace ("") is always flushed too. Entries
+// there -- project boards, gists, repo lists, owner-level API reads -- can
+// observe any repository, and the mutation that changes them is usually run
+// from some particular checkout: a project item-edit in one repository must
+// not leave another checkout serving the stale board until its TTL expires.
 func (h *Handler) invalidate(host, repo string, resource allowlist.ResourceType) int {
-	if resource == allowlist.ResourceAPI {
-		return h.cache.InvalidateRepo(host, repo)
+	repos := []string{repo}
+	if repo != "" {
+		repos = append(repos, "")
 	}
-	return h.cache.InvalidateNamespace(host, repo, resource) +
-		h.cache.InvalidateNamespace(host, repo, allowlist.ResourceAPI)
+	count := 0
+	for _, r := range repos {
+		if resource == allowlist.ResourceAPI {
+			count += h.cache.InvalidateRepo(host, r)
+			continue
+		}
+		count += h.cache.InvalidateNamespace(host, r, resource) +
+			h.cache.InvalidateNamespace(host, r, allowlist.ResourceAPI)
+	}
+	return count
 }
 
 func (h *Handler) handleKeys() *protocol.Response {
