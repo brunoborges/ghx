@@ -448,6 +448,12 @@ func (h *Handler) invalidate(host, repo string, resource allowlist.ResourceType)
 		count += h.cache.InvalidateNamespace(host, r, resource) +
 			h.cache.InvalidateNamespace(host, r, allowlist.ResourceAPI)
 	}
+	// A project item is an issue or a pull request, and item-list embeds that
+	// content's state, so closing or merging one changes the board without
+	// any project command running. Boards live in the shared namespace.
+	if resource == allowlist.ResourceIssue || resource == allowlist.ResourcePR {
+		count += h.cache.InvalidateNamespace(host, "", allowlist.ResourceProject)
+	}
 	return count
 }
 

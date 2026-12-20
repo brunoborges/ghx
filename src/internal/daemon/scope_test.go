@@ -188,3 +188,31 @@ func TestHandlerRepoScopedReadsStayPerRepository(t *testing.T) {
 		t.Fatal("explicit -R read survived a merge targeting it")
 	}
 }
+
+// Closing an issue or merging a pull request changes what item-list returns
+// without any project command running.
+func TestHandlerIssueAndPRMutationsFlushProjectBoards(t *testing.T) {
+	tests := []struct {
+		name     string
+		mutation []string
+		flushes  bool
+	}{
+		{"pr merge", []string{"pr", "merge", "1"}, true},
+		{"pr create", []string{"pr", "create", "--title", "x"}, true},
+		{"issue close", []string{"issue", "close", "1"}, true},
+		{"issue edit", []string{"issue", "edit", "1", "--title", "y"}, true},
+		{"run cancel", []string{"run", "cancel", "7"}, false},
+		{"release create", []string{"release", "create", "v1"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := countingHandler()
+			board := []string{"project", "item-list", "11", "--owner", "owner", "--format", "json"}
+			execFrom(h, "owner/b", board...)
+			execFrom(h, "owner/a", tt.mutation...)
+			if cached := execFrom(h, "owner/b", board...).Cached; cached == tt.flushes {
+				t.Fatalf("board cached = %v after %q, want flushed = %v", cached, tt.mutation, tt.flushes)
+			}
+		})
+	}
+}
