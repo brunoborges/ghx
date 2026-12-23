@@ -4,7 +4,7 @@ go 1.26.2
 
 require (
 	github.com/Microsoft/go-winio v0.6.4
-	github.com/itchyny/gojq v0.12.20
+	github.com/itchyny/gojq v0.12.21
 	gopkg.in/yaml.v3 v3.0.1
 )
 
