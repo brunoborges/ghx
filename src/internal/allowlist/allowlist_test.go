@@ -286,3 +286,35 @@ func TestLifetimeHints(t *testing.T) {
 		}
 	}
 }
+
+func TestNamespace(t *testing.T) {
+	c := NewClassifier(nil)
+	tests := []struct {
+		name       string
+		args       []string
+		host, repo string
+	}{
+		{"project board is shared", []string{"project", "item-list", "11", "--owner", "owner"}, "github.com", ""},
+		{"project fields are shared", []string{"project", "field-list", "11", "--owner", "owner"}, "github.com", ""},
+		{"project current user is shared", []string{"project", "list"}, "github.com", ""},
+		{"search is shared", []string{"search", "issues", "is:open"}, "github.com", ""},
+		{"gist is shared", []string{"gist", "list"}, "github.com", ""},
+		{"owner-level api read is shared", []string{"api", "user"}, "github.com", ""},
+		{"repo-scoped read keeps the checkout", []string{"pr", "list"}, "github.com", "cwd/repo"},
+		{"explicit repo wins over sharing", []string{"pr", "list", "-R", "o/r"}, "github.com", "o/r"},
+		{"explicit repo and host", []string{"run", "list", "--repo=ghe.io/o/r"}, "ghe.io", "o/r"},
+		{"api repo path", []string{"api", "repos/o/r/pulls"}, "github.com", "o/r"},
+		{"api placeholders keep the checkout", []string{"api", "repos/{owner}/{repo}/pulls"}, "github.com", "cwd/repo"},
+		{"api hostname", []string{"api", "--hostname", "ghe.io", "user"}, "ghe.io", ""},
+		{"mutation keeps the checkout", []string{"project", "item-edit", "--id", "PVTI_1"}, "github.com", "cwd/repo"},
+		{"mutation targeting a repo", []string{"pr", "merge", "1", "-R", "o/r"}, "github.com", "o/r"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			host, repo := c.Classify(tt.args).Namespace("github.com", "cwd/repo")
+			if host != tt.host || repo != tt.repo {
+				t.Fatalf("Namespace(%q) = %q %q, want %q %q", tt.args, host, repo, tt.host, tt.repo)
+			}
+		})
+	}
+}

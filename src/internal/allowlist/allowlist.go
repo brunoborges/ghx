@@ -187,6 +187,21 @@ func (c Classification) Target(host, repo string) (string, string) {
 	return host, repo
 }
 
+// Namespace returns the host and repo a command's cache entries belong to.
+// It is Target, except that a command whose output cannot depend on a
+// repository and that names none explicitly belongs to the shared,
+// repo-independent namespace ("") rather than to whichever checkout happened
+// to run it first. Storing and invalidating both go through here so the two
+// sides cannot drift: an entry keyed without a repo must not be recorded
+// under the caller's, or a mutation from another checkout will miss it.
+func (c Classification) Namespace(host, repo string) (string, string) {
+	host, repo = c.Target(host, repo)
+	if c.IgnoreRepo && c.TargetRepo == "" {
+		repo = ""
+	}
+	return host, repo
+}
+
 // Classifier classifies gh commands.
 type Classifier struct {
 	additionalCacheable map[string]ResourceType
@@ -405,16 +420,27 @@ var branchAlwaysCommands = map[string]bool{
 }
 
 // repoIndependentCommands never read the current repository.
+//
+// Projects are owner-scoped, not repository-scoped: the board is named by
+// --owner and number in argv, and an omitted owner (or "@me") means the
+// authenticated user, whom the token hash in the cache key already
+// distinguishes. The current checkout contributes nothing, so keying a board
+// read by it only multiplies entries -- and GraphQL spend -- by the number of
+// checkouts asking.
 var repoIndependentCommands = map[string]bool{
-	"search repos":   true,
-	"search issues":  true,
-	"search prs":     true,
-	"search commits": true,
-	"search code":    true,
-	"gist list":      true,
-	"gist view":      true,
-	"org list":       true,
-	"repo list":      true,
+	"search repos":       true,
+	"search issues":      true,
+	"search prs":         true,
+	"search commits":     true,
+	"search code":        true,
+	"gist list":          true,
+	"gist view":          true,
+	"org list":           true,
+	"repo list":          true,
+	"project list":       true,
+	"project view":       true,
+	"project field-list": true,
+	"project item-list":  true,
 }
 
 // selectorValueFlags take a value on commands in branchDefaultCommands.

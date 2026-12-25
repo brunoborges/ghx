@@ -424,7 +424,7 @@ Only explicitly allowlisted read-only commands are cached:
 | `gh api` (GET only) | ✅ |
 | `gh label list` | ✅ |
 | `gh gist list/view` | ✅ |
-| `gh project list/view` | ✅ |
+| `gh project list/view/field-list/item-list` | ✅ |
 | `gh cache list` | ✅ |
 | `gh ruleset list/view/check` | ✅ |
 | `gh org list` | ✅ |

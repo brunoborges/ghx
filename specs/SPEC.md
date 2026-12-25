@@ -102,8 +102,10 @@ Only explicitly allowlisted commands are cached. Everything else passes through 
 | `gh label list`              |                                          |
 | `gh gist list`               |                                          |
 | `gh gist view <id>`          |                                          |
-| `gh project list`            |                                          |
+| `gh project list`            | Owner-scoped; shared across checkouts    |
 | `gh project view <number>`   |                                          |
+| `gh project field-list`      |                                          |
+| `gh project item-list`       |                                          |
 | `gh cache list`              | Actions cache                            |
 | `gh ruleset list`            |                                          |
 | `gh ruleset view <id>`       |                                          |
