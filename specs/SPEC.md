@@ -303,7 +303,9 @@ GET /api/log?limit=200  → [ { timestamp, command, cache_key, result, latency_m
 
 ## Configuration File
 
-Location: `~/.ghx/config.yaml` (Unix) or `%LOCALAPPDATA%\ghx\config.yaml` (Windows)
+Location: `~/.ghx/config.yaml` (on Windows, `%USERPROFILE%\.ghx\config.yaml`).
+On Windows, `%LOCALAPPDATA%\ghx\config.yaml` is used as a fallback only if
+the home-directory file does not exist.
 
 ```yaml
 # Default TTL for all cached commands
