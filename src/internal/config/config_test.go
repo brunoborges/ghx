@@ -72,6 +72,29 @@ func TestLoadReturnsDefaults(t *testing.T) {
 	}
 }
 
+func TestLoadHomeConfig(t *testing.T) {
+	home, local := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("LOCALAPPDATA", local)
+	t.Setenv("GHX_TTL", "")
+	dir := filepath.Join(home, ".ghx")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"),
+		[]byte("ttl: 5s\nttl_overrides:\n  pr_list: 7s\ndashboard_port: 9861\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TTL != 5*time.Second || cfg.CommandTTL("pr_list") != 7*time.Second || cfg.DashboardPort != 9861 {
+		t.Fatalf("home config was not applied: %+v", cfg)
+	}
+}
+
 func TestLoadCacheByteBudget(t *testing.T) {
 	for _, tt := range []struct {
 		name        string

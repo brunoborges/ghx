@@ -47,9 +47,13 @@ func DefaultConfig() *Config {
 func Load() (*Config, error) {
 	cfg := DefaultConfig()
 
-	ghxDir := defaultGHXDir()
-	configPath := filepath.Join(ghxDir, "config.yaml")
+	home, _ := os.UserHomeDir()
+	configPath := filepath.Join(home, ".ghx", "config.yaml")
 	data, err := os.ReadFile(configPath)
+	legacyPath := filepath.Join(defaultGHXDir(), "config.yaml")
+	if os.IsNotExist(err) && legacyPath != configPath {
+		data, err = os.ReadFile(legacyPath)
+	}
 	if err != nil && !os.IsNotExist(err) {
 		return cfg, err
 	}

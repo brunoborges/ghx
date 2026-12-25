@@ -525,6 +525,10 @@ ttl_overrides:
 
 Configuration file: `~/.ghx/config.yaml`
 
+On Windows, this is `%USERPROFILE%\.ghx\config.yaml`. If it does not exist,
+ghx also checks the legacy location `%LOCALAPPDATA%\ghx\config.yaml`. Only one
+file is loaded; the home-directory file takes precedence.
+
 ```yaml
 # Default TTL for all cached commands (default: 30s)
 ttl: 30s
