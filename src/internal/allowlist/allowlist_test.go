@@ -183,6 +183,52 @@ func TestAPIEffectiveMethod(t *testing.T) {
 	}
 }
 
+func TestGraphQLReadClassification(t *testing.T) {
+	c := NewClassifier(nil)
+	tests := []struct {
+		name string
+		args []string
+		want CommandType
+	}{
+		{"anonymous query", []string{"graphql", "-f", "query={ viewer { login } }"}, Passthrough},
+		{"named query", []string{"graphql", "--raw-field=query=query Viewer { viewer { login } }"}, Passthrough},
+		{"explicit POST and attached field", []string{"-iXPOST", "-fquery={ viewer { login } }", "--", "graphql"}, Passthrough},
+		{"typed inline query", []string{"graphql", "--field=query={ viewer { login } }"}, Passthrough},
+		{"query with scalar variables", []string{"graphql", "-F", "owner=example", "-f", "name=sample", "-f", `query=query Repo($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }`}, Passthrough},
+		{"default variable and quoted braces", []string{"graphql", "-f", `query= query Search($q: String = "} mutation {") { search(query: $q) { count } }`}, Passthrough},
+		{"comments before and after the query", []string{"graphql", "-f", "query=# mutation example\nquery Viewer { viewer { login } } # end"}, Passthrough},
+		{"mutation", []string{"graphql", "-f", "query=mutation Write { example }"}, Mutation},
+		{"subscription", []string{"graphql", "-f", "query=subscription Watch { example }"}, Mutation},
+		{"trailing mutation", []string{"graphql", "-f", "query=query Read { viewer { login } }\nmutation Write { example }"}, Mutation},
+		{"trailing mutation after comment", []string{"graphql", "-f", "query={ viewer { login } } # read\rmutation Write { example }"}, Mutation},
+		{"second query", []string{"graphql", "-f", "query=query First { viewer { login } } query Second { viewer { login } }"}, Mutation},
+		{"unknown definition", []string{"graphql", "-f", "query=querying { viewer { login } }"}, Mutation},
+		{"empty selection", []string{"graphql", "-f", "query={} "}, Mutation},
+		{"unclosed selection", []string{"graphql", "-f", "query=query Read { viewer { login }"}, Mutation},
+		{"unclosed string", []string{"graphql", "-f", `query={ search(query: "example) { count } }`}, Mutation},
+		{"duplicate query fields", []string{"graphql", "-fquery={ viewer { login } }", "--raw-field=query={ viewer { login } }"}, Mutation},
+		{"extra body field", []string{"graphql", "-fquery={ viewer { login } }", "-foperationName=Other"}, Mutation},
+		{"nested field", []string{"graphql", "-fquery={ viewer { login } }", "-Foptions[operationName]=Other"}, Mutation},
+		{"duplicate variable", []string{"graphql", "-fquery={ viewer { login } }", "-fowner=example", "-Fowner=other"}, Mutation},
+		{"typed query interpolation", []string{"graphql", "-Fquery={ ref(name: \"{branch}\") { id } }"}, Mutation},
+		{"query from file", []string{"graphql", "-Fquery=@query.graphql"}, Mutation},
+		{"variable from file", []string{"graphql", "-fquery={ viewer { login } }", "-Fowner=@owner.txt"}, Mutation},
+		{"request body from file", []string{"graphql", "-fquery={ viewer { login } }", "--input=body.json"}, Mutation},
+		{"unknown flag", []string{"graphql", "-fquery={ viewer { login } }", "--unknown"}, Mutation},
+		{"query-like option value", []string{"graphql", "--jq=query={ viewer { login } }"}, Mutation},
+		{"explicit GET with query", []string{"graphql", "-XGET", "-fquery={ viewer { login } }"}, Mutation},
+		{"duplicate method", []string{"graphql", "-XPUT", "-XPOST", "-fquery={ viewer { login } }"}, Mutation},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := c.Classify(append([]string{"api"}, tt.args...))
+			if got.Type != tt.want || got.Resource != ResourceAPI {
+				t.Fatalf("Classify(%q) = %+v, want %v/%s", tt.args, got, tt.want, ResourceAPI)
+			}
+		})
+	}
+}
+
 func TestMutationResourceRouting(t *testing.T) {
 	c := NewClassifier(nil)
 	tests := []struct {

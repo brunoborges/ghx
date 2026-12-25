@@ -286,6 +286,8 @@ func (c *Classifier) classifyAPI(args []string) Classification {
 	mutation := Classification{Type: Mutation, Resource: ResourceAPI}
 	method, endpoint, hostname := "GET", "", ""
 	explicitMethod, hasFields := false, false
+	fields := map[string]string{}
+	ambiguousGraphQL := false
 	for i := 1; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
@@ -340,15 +342,25 @@ func (c *Classifier) classifyAPI(args []string) Classification {
 			}
 			switch name {
 			case "X", "method":
+				ambiguousGraphQL = ambiguousGraphQL || explicitMethod
 				method, explicitMethod = value, true
 			case "f", "raw-field", "F", "field":
 				hasFields = true
-				if name == "F" || name == "field" {
-					_, fieldValue, _ := strings.Cut(value, "=")
-					if strings.HasPrefix(fieldValue, "@") {
-						return mutation // File/stdin contents are not part of the cache key.
-					}
+				field, fieldValue, assigned := strings.Cut(value, "=")
+				typed := name == "F" || name == "field"
+				if typed && strings.HasPrefix(fieldValue, "@") {
+					return mutation // File/stdin contents are not part of the cache key.
 				}
+				_, duplicate := fields[field]
+				if !assigned || field == "" || graphQLNameEnd(field) != len(field) || duplicate ||
+					field == "operationName" || field == "variables" || field == "extensions" {
+					ambiguousGraphQL = true
+				}
+				if field == "query" && typed && (strings.Contains(fieldValue, "{owner}") ||
+					strings.Contains(fieldValue, "{repo}") || strings.Contains(fieldValue, "{branch}")) {
+					ambiguousGraphQL = true // gh substitutes these before sending the body.
+				}
+				fields[field] = fieldValue
 			case "input":
 				return mutation // Body contents can change without changing argv.
 			case "hostname":
@@ -356,8 +368,14 @@ func (c *Classifier) classifyAPI(args []string) Classification {
 			}
 		}
 	}
-	if endpoint == "" || endpoint == "graphql" {
-		return mutation // GraphQL requires operation-aware classification before caching.
+	if endpoint == "graphql" {
+		if !ambiguousGraphQL && (!explicitMethod || strings.EqualFold(method, "POST")) && isInlineGraphQLQuery(fields["query"]) {
+			return Classification{Type: Passthrough, Resource: ResourceAPI}
+		}
+		return mutation
+	}
+	if endpoint == "" {
+		return mutation
 	}
 	mutation = apiScope(mutation, args, endpoint, hostname)
 	if hasFields && !explicitMethod {

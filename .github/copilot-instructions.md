@@ -58,7 +58,7 @@ The `Classifier` in `allowlist` determines handling:
 
 1. **User overrides first** — `additional_cacheable` from config takes priority over everything, including the never-cache list
 2. **Never-cache subcommands** — `auth`, `codespace`, `config`, `secret`, `variable`, `extension`, etc.
-3. **`gh api`** — Cacheable only for GET; any other HTTP method is treated as a mutation
+3. **`gh api`** — REST GET is cacheable. Identifiable inline GraphQL reads pass through. GraphQL mutations, ambiguous GraphQL requests, and other non-GET API commands trigger invalidation.
 4. **Built-in cacheable map** — Maps `"sub action"` strings (e.g., `"pr list"`) to `ResourceType` values
 5. **Mutations** — Actions like `create`, `merge`, `close`, `edit`, `delete` trigger cache invalidation for the corresponding resource namespace
 
