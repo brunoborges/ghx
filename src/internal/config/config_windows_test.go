@@ -36,6 +36,7 @@ func TestLoadWindowsConfigLocations(t *testing.T) {
 				if content == "" {
 					continue
 				}
+
 				if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 					t.Fatal(err)
 				}
@@ -43,6 +44,7 @@ func TestLoadWindowsConfigLocations(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+
 			cfg, err := Load()
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("Load() error = %v, want error %v", err, tt.wantErr)
@@ -54,5 +56,26 @@ func TestLoadWindowsConfigLocations(t *testing.T) {
 				t.Errorf("PIDFile = %q", cfg.PIDFile)
 			}
 		})
+	}
+}
+
+func TestLoadWindowsWithoutUserProfile(t *testing.T) {
+	local := t.TempDir()
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("LOCALAPPDATA", local)
+	t.Setenv("GHX_TTL", "")
+	path := filepath.Join(local, "ghx", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("ttl: 10s\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TTL != 10*time.Second {
+		t.Fatalf("TTL = %v, want 10s", cfg.TTL)
 	}
 }
